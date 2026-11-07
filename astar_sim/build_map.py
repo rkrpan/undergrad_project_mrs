@@ -1,16 +1,18 @@
-import sys
 import yaml
 
-RES = 0.05      # metres per grid cell (square cells)
-MARGIN = 0.5    # empty border around the outermost object, metres
-INFLATE = 0.15  # extra safety distance added to every obstacle radius, metres
+MAP_HEIGHT = 400 # initial map height ~ n
+MAP_WIDTH = 500 # initial map width ~ m
+SQUAREOBSTACLES = True # obstacles are ? squares : circles
+safety_perimiter = 0.2
 
+# get max and min world coordinates and output map size and top left corner coordinates
+def getSize(config):
+    '''Calculates: min and max world coordinates. \n
+    Returns: map size, top left corner coordinates.'''
+    xs = []
+    ys = []
 
-# ----------------------------------------------------------------- world bounds
-def getSize(config, margin=MARGIN):
-    """Return (xmin, ymin, xmax, ymax) of everything in the world, plus a margin."""
-    xs, ys = [], []
-
+    # obstacles
     for obs in config["obstacles"]:
         x, y, r = obs["x"], obs["y"], obs["radius"]
         xs.extend([x + r, x - r])
@@ -30,98 +32,138 @@ def getSize(config, margin=MARGIN):
             xs.append(tether[point]["x"])
             ys.append(tether[point]["y"])
 
-    return (min(xs) - margin, min(ys) - margin,
-            max(xs) + margin, max(ys) + margin)
+    # find global bounds and return map size
+    xplus, xminus = max(xs), min(xs)
+    yplus, yminus = max(ys), min(ys)    
+    return (xplus - xminus, yplus - yminus), (xminus, yminus)
+    return xplus, xminus, yplus, yminus
 
+###################################################################################
 
-# ------------------------------------------------------------ coordinate changes
-def world_to_cell(x, y, corner, res, rows, cols):
-    """World (x, y) in metres -> grid (row, col). row follows y, col follows x."""
-    col = int((x - corner[0]) / res)
-    row = int((y - corner[1]) / res)
+def path_to_real(path, corner, map_size):
+    real_world_path = []
+
+    for point in path:
+        real_world_path.append(list(cell_to_world(point, corner, map_size)))
+    return real_world_path
+
+def world_to_cell(x, y, corner: tuple, map_size: tuple, rows: int, cols: int) -> tuple:
+    """World (x, y) in metres -> map (row, col). row follows y, col follows x."""
+    col = int((x - corner[0]) / map_size[0] * cols)
+    row = int((y - corner[1]) / map_size[1] * rows)
     row = min(max(row, 0), rows - 1)
     col = min(max(col, 0), cols - 1)
     return row, col
 
+def cell_to_world(cell: tuple, corner: tuple, map_size: tuple) -> tuple:
+    """map (row, col) -> world (x, y) of the cell centre, in metres."""
+    return (corner[0] + (cell[1] + 0.5) * map_size[0] / MAP_WIDTH,
+            corner[1] + (cell[0] + 0.5) * map_size[1] / MAP_HEIGHT)
 
-def cell_to_world(cell, corner, res):
-    """Grid (row, col) -> world (x, y) of the cell centre, in metres."""
-    return (corner[0] + (cell[1] + 0.5) * res,
-            corner[1] + (cell[0] + 0.5) * res)
-
-
-# --------------------------------------------------------------- the rasterizer
-def fill_obstacles(grid, obstacles, corner, res, inflate=INFLATE):
+def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
     """Mark every cell covered by an obstacle as '1' (boundary AND interior).
-
+ 
     A cell is blocked when its centre lies inside the circle, i.e.
         (cx - ox)^2 + (cy - oy)^2 <= (radius + inflate)^2
     The circle is therefore a filled disc, not just an outline.
     `inflate` grows the disc so the planned path keeps a safety distance.
     Only the cells in the circle's bounding box are tested, so it stays fast.
     """
-    rows, cols = len(grid), len(grid[0])
-
+    rows, cols = len(map), len(map[0])
+    coef = map_size[0] / cols
     for obs in obstacles:
         ox, oy = obs["x"], obs["y"]
-        r = obs["radius"] + inflate
-
-        # bounding box of the circle, in cells (clipped to the grid)
-        col_min = max(int((ox - r - corner[0]) / res), 0)
-        col_max = min(int((ox + r - corner[0]) / res) + 1, cols - 1)
-        row_min = max(int((oy - r - corner[1]) / res), 0)
-        row_max = min(int((oy + r - corner[1]) / res) + 1, rows - 1)
-
+        r = obs["radius"] + safety_perimiter
+        unsafe_r = obs["radius"]
+ 
+        # bounding box of the circle, in cells (clipped to the map)
+        col_min = max(int((ox - r - corner[0]) / map_size[0] * cols), 0)
+        col_max = min(int((ox + r - corner[0]) / map_size[0] * cols) + 1, cols - 1)
+        row_min = max(int((oy - r - corner[1]) / map_size[1] * rows), 0)
+        row_max = min(int((oy + r - corner[1]) / map_size[1] * rows) + 1, rows - 1)
         for row in range(row_min, row_max + 1):
-            cy = corner[1] + (row + 0.5) * res
+            cy = corner[1] + (row + 0.5) * map_size[1] / rows 
             for col in range(col_min, col_max + 1):
-                cx = corner[0] + (col + 0.5) * res
-                if (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
-                    grid[row][col] = '1'
+                cx = corner[0] + (col + 0.5) * map_size[0] / cols
+                if map[row][col] == '2' or ((cx - ox) ** 2 + (cy - oy) ** 2) - (unsafe_r ** 2) <= 0.01:
+                    map[row][col] = '2'
+                elif SQUAREOBSTACLES or (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
+                    map[row][col] = '1'
 
+    
 
-# ------------------------------------------------------------------ main builder
-def buildMap(goal=None, start=None, yamlFileName="../scenarios/my_world.yaml",
-             res=RES, inflate=INFLATE, write_file=True):
-    """Build the occupancy grid.
+###################################################################################
 
-    start / goal are optional (row, col) cells; by default they come from the
-    tether 'object' and 'goal' positions in the YAML.
-    Returns (grid, corner, res) where corner = (xmin, ymin) of the cell (0, 0).
-    """
+# if a coordinate is out of bounds...
+def fix(coord, bound):
+    if coord >= bound:
+        coord = bound-1
+    if coord < 0:
+        coord = 0
+    return coord
+
+# adjust world coordinates to map coordinates
+def adjust(point, map_size, corner):
+    global MAP_WIDTH, MAP_HEIGHT
+    col = int ( (point[0] - corner[0]) / map_size[0] * MAP_WIDTH )
+    row = int ( (point[1] - corner[1]) / map_size[1] * MAP_HEIGHT )
+    col = fix(col, MAP_WIDTH)
+    row = fix(row, MAP_HEIGHT)
+    return (row, col)
+
+def getMapConfig(yamlFileName):
     with open(yamlFileName, "r") as yaml_file:
         config = yaml.safe_load(yaml_file)
+    return config
 
-    xmin, ymin, xmax, ymax = getSize(config)
-    corner = (xmin, ymin)
-    cols = int((xmax - xmin) / res) + 1
-    rows = int((ymax - ymin) / res) + 1
-    grid = [['0'] * cols for _ in range(rows)]
 
-    # obstacles first, so that S and G are drawn on top of them
-    fill_obstacles(grid, config["obstacles"], corner, res, inflate)
+# create the map_big.txt file with all necessary data
+def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../scenarios/my_world.yaml"):
+    print("Building the map...")
+    global MAP_HEIGHT, MAP_WIDTH
+    if width is not None:
+        MAP_WIDTH = width
+    if height is not None:
+        MAP_HEIGHT = height
+ 
 
+    # obstacle import from .yaml
+    config = getMapConfig(yamlFileName)
+
+    # get world size and top left corner coordinates
+    map_size, corner = getSize(config)
+
+    #MAP_HEIGHT = max(1, round(MAP_WIDTH * (map_size[1] / map_size[0])))
+
+    print("points: ", start, "->", goal, ", size: ", map_size, ", corner: ", corner)
+
+    map = [['0'] * (MAP_WIDTH) for i in range(MAP_HEIGHT)]
+
+    # put the obstacles into the map
+    #todo
+    fill_obstacles(map, config["obstacles"], corner, map_size, safety_perimiter=safety_perimiter)
+
+
+    # put start an goal on the map
     if start is None:
         p = config["tether"]["object"]
         start = world_to_cell(p["x"], p["y"], corner, res, rows, cols)
     if goal is None:
-        p = config["tether"]["goal"]
-        goal = world_to_cell(p["x"], p["y"], corner, res, rows, cols)
+        pos = config["tether"]["goal"]
+        goal = (pos["x"], pos["y"])
+        goal  = adjust(goal,   map_size, corner)
+    print("start and goal:", start, goal, f'; map size: {len(map)} {len(map[0])}')
+    map[start[0]][start[1]] = 'S'
+    map[goal[0]][goal[1]] = 'G'
 
-    grid[start[0]][start[1]] = 'S'
-    grid[goal[0]][goal[1]] = 'G'
+    # write the map to 'map_big.txt'
+    with open('map_big.txt', "w") as map_file:
+        for i in range(MAP_HEIGHT):
+            map_file.write("".join(map[i]) + '\n')
+    print("Map built succesfully!")
 
-    print(f"Map {rows}x{cols} cells, res {res} m, corner {corner}, "
-          f"start {start} -> goal {goal}")
-
-    if write_file:
-        with open('map_big.txt', "w") as map_file:
-            for row in grid:
-                map_file.write("".join(row) + '\n')
-
-    return grid, corner, res
-
+    return map, corner, map_size
 
 if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else "../scenarios/my_world.yaml"
-    buildMap(yamlFileName=path)
+    buildMap()
+

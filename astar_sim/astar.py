@@ -1,10 +1,15 @@
-import heapq
 from math import sqrt, hypot
 
-# 8 distinct neighbours: (d_row, d_col)
-next_field = [(1, 0), (1, 1), (0, 1), (-1, 1),
-              (-1, 0), (-1, -1), (0, -1), (1, -1)]
-
+MIN_NODE_DISTANCE = 5
+next_field = [[1, 0],
+              [1, -1],
+              [1, 1],
+              [0, 1],
+              [-1, 1],
+              [-1, 0],
+              [-1, -1],
+              [0, -1]
+]
 
 def heuristic(n, goal):
     '''Returns air distance between cells n and goal (in cells).'''
@@ -20,52 +25,50 @@ def reconstruct_path(came_from, current):
     return path
 
 
-def astar(start, goal, grid, heur=heuristic):
-    '''grid[row][col]: '1' = obstacle, anything else is free (S, G, '0').
-    Returns the shortest path as a list of [row, col] cells.
-    Straight moves cost 1, diagonal moves cost sqrt(2).
-    Diagonal moves are not allowed to cut the corner of an obstacle.
-    '''
-    n, m = len(grid), len(grid[0])
-    start, goal = tuple(start), tuple(goal)
+def remove_multiple_in_a_row(path) -> list[list]:
+    '''Removes nodes from a path if three or more in a row are collinear.'''
+    if len(path) < 3:
+        return path
 
-    g_value = {start: 0.0}
-    came_from = {}
-    open_heap = [(heur(start, goal), start)]
-    closed = set()
+    new_path = [path[0]]
+    for i in range(1, len(path) - 1):
+        prev = path[i - 1]
+        curr = path[i]
+        next = path[i + 1]
 
-    while open_heap:
-        _, current = heapq.heappop(open_heap)
-        if current in closed:
-            continue
-        if current == goal:
-            return reconstruct_path(came_from, current)
-        closed.add(current)
+        if (prev[0] - curr[0]) * (next[1] - curr[1]) != (prev[1] - curr[1]) * (next[0] - curr[0]):
+            new_path.append(curr)
 
-        for dr, dc in next_field:
-            nxt = (current[0] + dr, current[1] + dc)
-            if not (0 <= nxt[0] < n and 0 <= nxt[1] < m):
-                continue
-            if grid[nxt[0]][nxt[1]] == '1':
-                continue
-            # no squeezing diagonally between two touching obstacles
-            if dr != 0 and dc != 0:
-                if grid[current[0] + dr][current[1]] == '1' or \
-                   grid[current[0]][current[1] + dc] == '1':
-                    continue
+    new_path.append(path[-1])
+    return new_path
 
-            new_g = g_value[current] + hypot(dr, dc)
-            if new_g < g_value.get(nxt, float('inf')):
-                g_value[nxt] = new_g
-                came_from[nxt] = current
-                heapq.heappush(open_heap, (new_g + heur(nxt, goal), nxt))
+def remove_close_nodes(path, dist) -> list[list]:
+    '''Optimizes the path. If the distance between two nodes of a path is less than dist, one of them is removed.'''
+    new_path = [path[0]]
+    for i in range(1, len(path)):
+        prev = new_path[-1]
+        curr = path[i]
+        if heuristic(curr, prev) >= dist:
+            new_path.append(curr)
 
-    raise Exception("Goal not found!")
+    # REKURZIVNA OPTIMIZACIJA -- ne radi bas najbolje
+    # repeat = False
+    # for i in range(1, len(new_path), 1):
+    #     if heuristic(new_path[i], new_path[i-1]) < dist:
+    #         repeat = True
+    # if repeat:
+    #     new_path = remove_close_nodes(new_path, dist)
 
+    return new_path
 
-def find_start_goal(grid):
+def optimize_path(path, dist) -> list[list]:
+    path = remove_multiple_in_a_row(path)
+    path = remove_close_nodes(path, dist)
+    return path
+
+def find_start_goal(map):
     start = goal = None
-    for i, row in enumerate(grid):
+    for i, row in enumerate(map):
         for j, c in enumerate(row):
             if c == 'S':
                 start = [i, j]
@@ -77,19 +80,69 @@ def find_start_goal(grid):
         raise Exception('Goal not found!')
     return start, goal
 
+def astar(start, goal, map, heur):
+    ''' s = start node, g = goal, map is n*m witn 1 = obstacle,
+        S = start, G = goal and 0 = empty field. Heur is the
+        heuristic function.
+    '''
+    n = len(map)
+    m = len(map[0])
 
-def getPath(inputFile):
-    '''Used by gui.py: read a map text file and return the cell path.'''
-    with open(inputFile, "r") as f:
-        grid = [line.strip() for line in f if line.strip()]
-    if not grid:
-        raise Exception("Map must not be empty.")
-    m = len(grid[0])
-    for i, row in enumerate(grid):
-        if len(row) != m:
-            raise Exception("Incorrect input file format: line " + str(i) + ".")
-    start, goal = find_start_goal(grid)
-    return astar(start, goal, grid, heuristic)
+    start = tuple(start)
+    goal = tuple(goal)
+
+    node_set = {start}
+    came_from = {}
+    
+    inf = n * m * 11
+    g_value = [[ inf for j in range (m)] for i in range (n)]
+    f_value = [[ inf for j in range (m)] for i in range (n)]
+
+    g_value[start[0]][start[1]] = 0
+    f_value[start[0]][start[1]] = heur(start, goal)
+
+    while len(node_set) > 0:
+        current = min(node_set, key=lambda x: \
+            g_value[x[0]][x[1]] + heur(x, goal)
+        )
+        if current == goal:
+            return reconstruct_path(came_from , current)
+        
+        node_set.discard(current)
+        for inc in next_field:
+            next = (current[0] + inc[0], current[1] + inc[1])
+            
+            if not (0 <= next[0] < n and 0 <= next[1] < m):
+                continue
+            if map[next[0]][next[1]] == '1':
+                continue
+            
+            new_g_value = g_value[current[0]][current[1]] + 1
+
+            if (new_g_value < g_value[next[0]][next[1]]):
+                came_from[next] = current
+                g_value[next[0]][next[1]] = new_g_value
+                f_value[next[0]][next[1]] = new_g_value + heur(next, goal)
+
+                if next not in node_set:
+                    node_set.add(next)
+
+    raise Exception("Goal not found!")
+
+
+def find_start_goal(map):
+    start = goal = None
+    for i, row in enumerate(map):
+        for j, c in enumerate(row):
+            if c == 'S':
+                start = [i, j]
+            elif c == 'G':
+                goal = [i, j]
+    if start is None:
+        raise Exception('Start not found!')
+    if goal is None:
+        raise Exception('Goal not found!')
+    return start, goal
 
 
 # ---------------------------------------------------------- path post-processing
@@ -116,6 +169,31 @@ def resample(points, hop):
             out.append((x0 + (x1 - x0) * i / k, y0 + (y1 - y0) * i / k))
     return out
 
+def getPath(inputFile):
+    '''Returns the a* path. inputFile should be "map_big.txt"'''
+    try:
+        with open(inputFile, "r") as f:
+            map = [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        print("FILE NOT FOUND")
+
+    n = len(map)
+    if n == 0:
+        raise Exception("Map must not be empty.")
+    m = len(map[0])
+    for i, row in enumerate(map):
+        if (len(row) != m):
+            raise Exception("Incorrect input file format: line " + str(i) + ".")
+
+    start, goal = find_start_goal(map)
+
+    # astar
+    path = astar(start, goal, map, heuristic)
+    removed_multiples_path = remove_multiple_in_a_row(path)
+    #print("Path witn removed multiple nodes in a row: ", removed_multiples_path)
+    optimized_path = optimize_path(removed_multiples_path, MIN_NODE_DISTANCE)
+    print("Optimized path: ", optimized_path)
+    return optimized_path
 
 if __name__ == "__main__":
     print(getPath(input()))
