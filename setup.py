@@ -9,6 +9,8 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/astar_sim', ['astar_sim/map_big.txt']),
+        ('share/' + package_name + '/scenarios', ['scenarios/my_world.yaml', 'scenarios/second_world.yaml']),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

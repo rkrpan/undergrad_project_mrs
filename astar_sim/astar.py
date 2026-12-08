@@ -157,9 +157,9 @@ if __name__ == "__main__":
 
 ###################################################
 ###################################################
-###################################################
-###################################################
-###################################################
+####
+####    FUNKCIJE ZA astar_mission.py
+####
 ###################################################
 
 
@@ -172,4 +172,15 @@ def resample(points, hop):
         k = max(int(d // hop) + (1 if d % hop > 1e-9 else 0), 1)
         for i in range(1, k + 1):
             out.append((x0 + (x1 - x0) * i / k, y0 + (y1 - y0) * i / k))
+    return out
+
+def simplify(path):
+    '''Keep only the cells where the direction changes.'''
+    if len(path) < 3:
+        return [tuple(p) for p in path]
+    out = [tuple(path[0])]
+    for a, b, c in zip(path, path[1:], path[2:]):
+        if (b[0] - a[0], b[1] - a[1]) != (c[0] - b[0], c[1] - b[1]):
+            out.append(tuple(b))
+    out.append(tuple(path[-1]))
     return out

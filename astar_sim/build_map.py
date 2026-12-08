@@ -3,10 +3,12 @@ import yaml
 MAP_HEIGHT = 400 # initial map height ~ n
 MAP_WIDTH = 500 # initial map width ~ m
 SQUAREOBSTACLES = False # obstacles are ? squares : circles
-safety_perimiter = 0.1
+safety_perimiter = 0.2
 
 # get max and min world coordinates and output map size and top left corner coordinates
 def getSize(config):
+    '''Calculates: min and max world coordinates. \n
+    Returns: map size, top left corner coordinates.'''
     xs = []
     ys = []
 
@@ -148,5 +150,8 @@ def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../
             map_file.write("".join(map[i]) + '\n')
     print("Map built succesfully!")
 
+    return map, corner, map_size
+
 if __name__ == "__main__":
     buildMap()
+
