@@ -31,7 +31,7 @@ from astar_sim.astar import astar, heuristic, find_start_goal, resample, simplif
 from astar_sim.build_map import buildMap, cell_to_world
 
 # ---------------------------------------------------------------- settings
-YAML_FILE = '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml'
+#YAML_FILE = '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml'
 UAV = 'cf_1'
 FLY_HEIGHT = 1.0      # m
 HOP = 0.8             # m, how far the drone flies ahead of the object per step
@@ -53,16 +53,29 @@ class AstarMission(Node):
         self.object_xy = None
         self.create_subscription(PoseStamped, '/tether/object_pose', self.on_object_pose, 10)
 
+        self.declare_parameter("world_yaml", '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml')
+        self.declare_parameter("path_yaml", '/root/ros2_ws/src/undergrad_project_mrs/astar_sim/path.yaml')
+
     # ------------------------------------------------------------ planning
+    # ne treba
     def plan(self):
         """Return the object's path as world (x, y) points, split into hops."""
-        grid, corner, res = buildMap(yamlFileName=YAML_FILE) ## , write_file = False
+        world_yaml = self.get_parameter("world_yaml").get_parameter_value().string_value
+        grid, corner, res = buildMap(yamlFileName=world_yaml)
         start, goal = find_start_goal(grid)
         cells = astar(start, goal, grid, heuristic)
         corners = simplify(cells)
         world = [cell_to_world(c, corner, res) for c in corners]
         self.get_logger().info(f'A*: {len(cells)} cells -> {len(world)} corners')
         return resample(world, HOP)
+    # ------------------------------------------------------------ mission
+
+    def load_path(self):
+        path_yaml = self.get_parameter("path_yaml").get_parameter_value().string_value
+
+        with open(path_yaml, "r") as yaml_file:
+            path = yaml.safe_load(yaml_file)
+        return path
 
     # ------------------------------------------------------------ mission
     def run(self):
@@ -70,7 +83,8 @@ class AstarMission(Node):
             self.get_logger().info('waiting for /tether/object_pose ...', throttle_duration_sec=2.0)
             self.wait(0.2)
 
-        path = self.plan()
+        #path = self.plan()
+        path = self.load_path()
         self.get_logger().info(f'{len(path) - 1} hops to the goal')
 
         self.uav_takeoff(FLY_HEIGHT, duration=3.0)

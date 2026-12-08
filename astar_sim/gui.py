@@ -4,7 +4,8 @@ from tkinter import filedialog
 from tkinter import messagebox
 from math import sqrt
 from astar import getPath
-from build_map import buildMap
+from build_map import buildMap, cell_to_world, getSize, getMapConfig
+import yaml
 
 map = None
 MAP_HEIGHT = 400
@@ -125,8 +126,18 @@ def turtleGoTo(i, j, penup=False):
                 MAP_HEIGHT/2 - i)
     turtle.down()
 
+def path_to_real(path, corner, map_size):
+    real_world_path = []
+
+    for point in path:
+        real_world_path.append(list(cell_to_world(point, corner, map_size)))
+    return real_world_path
+
 def calculatePath():
-    '''Calculates and draws the path from getPath('map_big.txt') on the canvas.'''
+    '''Calculates and draws the path from getPath('map_big.txt') on the canvas.
+        Also, dups the path to a yaml file path.yaml, which is used by
+        astar_mission node later. 
+    '''
     print("Drawing the path...")
     path = getPath('map_big.txt')
     turtle.width(5)
@@ -138,7 +149,17 @@ def calculatePath():
         turtle.down()
     turtle.width(1)
     turtle.color("black")
-    print("Path drawing finished!")
+    print("Path drawing finished! Dumping to yaml...")
+
+    # dump to path.yaml
+
+    map_size, corner = getSize(getMapConfig(mapFileName))
+    real_world_path = path_to_real(path, corner, map_size)
+    print(f'Real world path: {real_world_path}')
+
+    with open("path.yaml", "w", encoding="utf-8") as path_file:
+        yaml.safe_dump(real_world_path, path_file, sort_keys=False)
+    print("Real world path dumped to yaml successfully!")
 
 def pickGoal():
     '''Initiates the new goal pick'''

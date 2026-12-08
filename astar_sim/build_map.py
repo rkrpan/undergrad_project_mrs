@@ -42,7 +42,7 @@ def getSize(config):
 
 ###################################################################################
 
-def world_to_cell(x, y, corner, map_size, rows, cols):
+def world_to_cell(x, y, corner: tuple, map_size: tuple, rows: int, cols: int) -> tuple:
     """World (x, y) in metres -> map (row, col). row follows y, col follows x."""
     col = int((x - corner[0]) / map_size[0] * cols)
     row = int((y - corner[1]) / map_size[1] * rows)
@@ -50,7 +50,7 @@ def world_to_cell(x, y, corner, map_size, rows, cols):
     col = min(max(col, 0), cols - 1)
     return row, col
 
-def cell_to_world(cell, corner, map_size):
+def cell_to_world(cell: tuple, corner: tuple, map_size: tuple) -> tuple:
     """map (row, col) -> world (x, y) of the cell centre, in metres."""
     return (corner[0] + (cell[1] + 0.5) * map_size[0] / MAP_WIDTH,
             corner[1] + (cell[0] + 0.5) * map_size[1] / MAP_HEIGHT)
@@ -103,6 +103,12 @@ def adjust(point, map_size, corner):
     row = fix(row, MAP_HEIGHT)
     return (row, col)
 
+def getMapConfig(yamlFileName):
+    with open(yamlFileName, "r") as yaml_file:
+        config = yaml.safe_load(yaml_file)
+    return config
+
+
 # create the map_big.txt file with all necessary data
 def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../scenarios/my_world.yaml"):
     print("Building the map...")
@@ -114,8 +120,7 @@ def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../
  
 
     # obstacle import from .yaml
-    with open(yamlFileName, "r") as yaml_file:
-        config = yaml.safe_load(yaml_file)
+    config = getMapConfig(yamlFileName)
 
     # get world size and top left corner coordinates
     map_size, corner = getSize(config)
