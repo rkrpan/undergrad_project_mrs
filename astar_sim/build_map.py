@@ -2,7 +2,7 @@ import yaml
 
 MAP_HEIGHT = 400 # initial map height ~ n
 MAP_WIDTH = 500 # initial map width ~ m
-SQUAREOBSTACLES = False # obstacles are ? squares : circles
+SQUAREOBSTACLES = True # obstacles are ? squares : circles
 safety_perimiter = 0.2
 
 # get max and min world coordinates and output map size and top left corner coordinates

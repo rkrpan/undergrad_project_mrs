@@ -48,12 +48,13 @@ def remove_close_nodes(path, dist) -> list[list]:
         if heuristic(curr, prev) >= dist:
             new_path.append(curr)
 
-    repeat = False
-    for i in range(1, len(new_path), 1):
-        if heuristic(new_path[i], new_path[i-1]) < dist:
-            repeat = True
-    if repeat:
-        new_path = remove_close_nodes(new_path, dist)
+    # REKURZIVNA OPTIMIZACIJA -- ne radi bas najbolje
+    # repeat = False
+    # for i in range(1, len(new_path), 1):
+    #     if heuristic(new_path[i], new_path[i-1]) < dist:
+    #         repeat = True
+    # if repeat:
+    #     new_path = remove_close_nodes(new_path, dist)
 
     return new_path
 

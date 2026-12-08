@@ -155,7 +155,7 @@ def calculatePath():
 
     map_size, corner = getSize(getMapConfig(mapFileName))
     real_world_path = path_to_real(path, corner, map_size)
-    print(f'Real world path: {real_world_path}')
+    #print(f'Real world path: {real_world_path}')
 
     with open("path.yaml", "w", encoding="utf-8") as path_file:
         yaml.safe_dump(real_world_path, path_file, sort_keys=False)
@@ -173,6 +173,23 @@ def pickStart():
     waiting_for_click = 2
     print("Pick the new start!")
     canvas.config(cursor="hand1")
+
+def alter_yaml_start_and_goal(start, goal):
+    '''start and goal -> map row and column'''
+    print("Updating start and goal positions in yaml...")
+
+    config = getMapConfig(mapFileName)
+    map_size, corner = getSize(config)
+    real_start = cell_to_world(start, corner, map_size)
+    real_goal = cell_to_world(goal, corner, map_size)
+
+    config["tether"]["object"]["x"] = real_start[0]
+    config["tether"]["object"]["y"] = real_start[1]
+    config["tether"]["goal"]["x"] = real_goal[0]
+    config["tether"]["goal"]["y"] = real_goal[1]
+    with open(mapFileName, "w") as yaml_world:
+        yaml.safe_dump(config, yaml_world, sort_keys=False)
+    print("Start and goal positions updated successfully.")
 
 def on_canvas_click(event):
     '''Terminates the new goal/start pick'''
@@ -212,6 +229,7 @@ def on_canvas_click(event):
 
         waiting_for_click = False
         canvas.config(cursor="")
+        alter_yaml_start_and_goal(start, goal)
         buildMap(height=MAP_HEIGHT, width=MAP_WIDTH, start=start, goal=goal)
 
 def main():
