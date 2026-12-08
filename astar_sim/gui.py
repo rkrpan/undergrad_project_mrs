@@ -7,16 +7,17 @@ from astar import getPath
 from build_map import buildMap
 
 map = None
-n = None    # map height
-m = None    # and width in squares
+MAP_HEIGHT = 400
+MAP_WIDTH = 500
 goal = (-1, -1)
 start = (0, 0)
 waiting_for_click = False
 canvas_width = 1000
 canvas_height = 500
 
-def promptError():
-    tk.messagebox.showinfo(title="Error!", message="Please select a file.")
+def promptError(msg):
+    '''Show an error message in a tkinter messagebox'''
+    tk.messagebox.showinfo(title="Error!", message=msg)
 
 def drawEmpty():
     turtle.up()
@@ -51,20 +52,20 @@ def draw_centered_circle(radius):
 
 def drawMap():
     if map is None:
-        promptError()
+        promptError("Please select a file.")
         return
 
     turtle.up()
     turtle.clear()
     turtle.home()
-    turtle.setpos(-m/2, n/2)
+    turtle.setpos(-MAP_WIDTH/2, MAP_HEIGHT/2)
     turtle.down()
     turtle.rt(90)
 
     #turtle.ht()
     turtle.speed(10)
-    for j in range(m):
-        for i in range (n):
+    for j in range(MAP_WIDTH):
+        for i in range (MAP_HEIGHT):
             if (map[i][j] == '0'):
                 drawEmpty()
             if (map[i][j] == '1'):
@@ -77,56 +78,57 @@ def drawMap():
                 global goal
                 goal = (i, j)
                 drawGoal()
-            # turtle.up()
-            # turtle.fd(1)
-            # turtle.down()
         turtle.up()
-        turtle.bk(n)
+        turtle.bk(MAP_HEIGHT)
         turtle.lt(90)
         turtle.fd(1)
         turtle.rt(90)
         turtle.down()
     for i in range (2):
-        turtle.fd(n)
+        turtle.fd(MAP_HEIGHT)
         turtle.rt(90)
-        turtle.fd(m)
+        turtle.fd(MAP_WIDTH)
         turtle.rt(90)
     #turtle.st()
     turtle.screen.update()
 
 def browseImage():
+    '''Browse .yaml files from ../scenarios'''
     global mapFileName
-    mapFileName = 'map_big.txt'
-    # mapFileName = filedialog.askopenfilename(initialdir = ".",
-    #     title = "Select a file",
-    #     filetypes = (("Text files ", "*txt*"),
-    #                 ("All files", "*.*")) )
+    # mapFileName = 'map_big.txt'
+    mapFileName = filedialog.askopenfilename(initialdir = "../scenarios",
+        title = "Select a file",
+        filetypes = (("Text files ", "*yaml*"),
+                    ("All files", "*.*")) )
     fileName.configure(text=mapFileName)
-    with open(mapFileName, "r") as f:
-        global map, n, m, goal
+
+    buildMap(yamlFileName=mapFileName)
+
+    with open("map_big.txt", "r") as f:
+        global map, MAP_HEIGHT, MAP_WIDTH, goal
         map = [list ( line.strip() ) for line in f if line.strip()]
-        n = len(map)
-        if n == 0:
-            promptError()
+        if len(map) == 0:
+            promptError("Map is empty!")
             return
-        m = len(map[0])
-        goal = (n-1, m-1)
-        for i in range (0, n, 1):
-            if (len(map[i]) != m):
-                promptError()
+        MAP_HEIGHT = len(map)
+        MAP_WIDTH = len(map[0])
+        goal = (MAP_HEIGHT-1, MAP_WIDTH-1)
+        for i in range (0, MAP_HEIGHT, 1):
+            if (len(map[i]) != MAP_WIDTH):
+                promptError("Map rows aren't of the same length!")
                 return
 
 def turtleGoTo(i, j, penup=False):
     if penup:
         turtle.up()
-    turtle.setpos(-m/2 + j, 
-                n/2 - i)
+    turtle.setpos(-MAP_WIDTH/2 + j, 
+                MAP_HEIGHT/2 - i)
     turtle.down()
 
-#draws the path from start to goal on the canvas
 def calculatePath():
+    '''Calculates and draws the path from getPath('map_big.txt') on the canvas.'''
     print("Drawing the path...")
-    path = getPath(mapFileName)
+    path = getPath('map_big.txt')
     turtle.width(5)
     turtle.color("blue")
     turtle.up()
@@ -138,35 +140,34 @@ def calculatePath():
     turtle.color("black")
     print("Path drawing finished!")
 
-# initiates the new goal pick
 def pickGoal():
+    '''Initiates the new goal pick'''
     global waiting_for_click
     waiting_for_click = 1
     print("Pick the new goal!")
     canvas.config(cursor="hand1")
-
-#initiates the new start pick
 def pickStart():
+    '''Initiates the new start pick'''
     global waiting_for_click
     waiting_for_click = 2
     print("Pick the new start!")
     canvas.config(cursor="hand1")
 
-# ends the new goal/start pick
 def on_canvas_click(event):
+    '''Terminates the new goal/start pick'''
     global waiting_for_click
 
     # pick goal
     if waiting_for_click > 0:
         print("waiting_for_click is True")
         if map is None:
-            promptError()
+            promptError("Please select a file.")
             return
 
         global canvas_width, canvas_height
 
-        top_left_y = (canvas_width / 2) - (m/2)
-        top_left_x = (canvas_height / 2) - (n/2)
+        top_left_y = (canvas_width / 2) - (MAP_WIDTH/2)
+        top_left_x = (canvas_height / 2) - (MAP_HEIGHT/2)
 
         i = int(event.y - top_left_x)
         j = int(event.x - top_left_y)
@@ -190,13 +191,12 @@ def on_canvas_click(event):
 
         waiting_for_click = False
         canvas.config(cursor="")
-        buildMap(start=start, goal=goal)
+        buildMap(height=MAP_HEIGHT, width=MAP_WIDTH, start=start, goal=goal)
 
 def main():
     global root, canvas, turtle, canvas_width, canvas_height
     root = tk.Tk()
     root.title("A* path finder simulation")
-    buildMap()
 
     global fileName, turtle, canvas
     fileName = tk.Label(root, text="- Choose a map -", width=100, borderwidth=1, relief="sunken")
@@ -208,7 +208,7 @@ def main():
     canvas.grid(row=4, column=0, columnspan=3)
     tk.Button(root, text="Pick new goal", width=25, command=pickGoal).grid(row=1, column=2)
     tk.Button(root, text="Pick new start", width=25, command=pickStart).grid(row=2, column=2)
-
+    
     turtle = RawTurtle(canvas)
     turtle.screen.tracer(0)
     

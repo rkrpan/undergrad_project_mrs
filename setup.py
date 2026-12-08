@@ -16,6 +16,7 @@ setup(
         'console_scripts': [
             # <name you type after ros2 run> = <package>.<file>:<function>
             'my_mission = undergrad_project_mrs.my_mission:main',
+            'astar_mission = undergrad_project_mrs.astar_mission:main'
         ],
     },
 )

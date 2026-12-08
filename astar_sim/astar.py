@@ -1,5 +1,6 @@
-from math import sqrt
+from math import sqrt, hypot
 
+MIN_NODE_DISTANCE = 5
 next_field = [[1, 0],
               [1, -1],
               [1, 1],
@@ -20,6 +21,60 @@ def reconstruct_path(came_from, current):
         current = came_from[current]
         path = [list(current)] + path
     return path
+
+def remove_multiple_in_a_row(path) -> list[list]:
+    '''Removes nodes from a path if three or more in a row are collinear.'''
+    if len(path) < 3:
+        return path
+
+    new_path = [path[0]]
+    for i in range(1, len(path) - 1):
+        prev = path[i - 1]
+        curr = path[i]
+        next = path[i + 1]
+
+        if (prev[0] - curr[0]) * (next[1] - curr[1]) != (prev[1] - curr[1]) * (next[0] - curr[0]):
+            new_path.append(curr)
+
+    new_path.append(path[-1])
+    return new_path
+
+def remove_close_nodes(path, dist) -> list[list]:
+    '''Optimizes the path. If the distance between two nodes of a path is less than dist, one of them is removed.'''
+    new_path = [path[0]]
+    for i in range(1, len(path)):
+        prev = new_path[-1]
+        curr = path[i]
+        if heuristic(curr, prev) >= dist:
+            new_path.append(curr)
+
+    repeat = False
+    for i in range(1, len(new_path), 1):
+        if heuristic(new_path[i], new_path[i-1]) < dist:
+            repeat = True
+    if repeat:
+        new_path = remove_close_nodes(new_path, dist)
+
+    return new_path
+
+def optimize_path(path, dist) -> list[list]:
+    path = remove_multiple_in_a_row(path)
+    path = remove_close_nodes(path, dist)
+    return path
+
+def find_start_goal(grid):
+    start = goal = None
+    for i, row in enumerate(grid):
+        for j, c in enumerate(row):
+            if c == 'S':
+                start = [i, j]
+            elif c == 'G':
+                goal = [i, j]
+    if start is None:
+        raise Exception('Start not found!')
+    if goal is None:
+        raise Exception('Goal not found!')
+    return start, goal
 
 def astar(start, goal, map, heur):
     ''' s = start node, g = goal, map is n*m witn 1 = obstacle,
@@ -71,6 +126,7 @@ def astar(start, goal, map, heur):
     raise Exception("Goal not found!")
 
 def getPath(inputFile):
+    '''Returns the a* path. inputFile should be "map_big.txt"'''
     try:
         with open(inputFile, "r") as f:
             map = [line.strip() for line in f if line.strip()]
@@ -81,28 +137,39 @@ def getPath(inputFile):
     if n == 0:
         raise Exception("Map must not be empty.")
     m = len(map[0])
-    for i in range (0, n, 1):
-        if (len(map[i]) != m):
+    for i, row in enumerate(map):
+        if (len(row) != m):
             raise Exception("Incorrect input file format: line " + str(i) + ".")
 
-    start = None
-    goal = None
-    for i in range (n):
-        for j in range (m):
-            if map[i][j] == 'S':
-                start = [i, j]
-            if map[i][j] == 'G':
-                goal = [i, j]
-    
-    if start is None:
-        raise Exception('Start not found!')
-    if goal is None:
-        raise Exception('Goal not found!')
-
+    start, goal = find_start_goal(map)
 
     # astar
     path = astar(start, goal, map, heuristic)
-    return path
+    removed_multiples_path = remove_multiple_in_a_row(path)
+    #print("Path witn removed multiple nodes in a row: ", removed_multiples_path)
+    optimized_path = optimize_path(removed_multiples_path, MIN_NODE_DISTANCE)
+    print("Optimized path: ", optimized_path)
+    return optimized_path
 
 if __name__ == "__main__":
     getPath(input())
+
+
+###################################################
+###################################################
+###################################################
+###################################################
+###################################################
+###################################################
+
+
+def resample(points, hop):
+    '''points: world (x, y) polyline. Insert extra points so that no two
+    neighbours are further apart than hop metres. Corners are kept.'''
+    out = [points[0]]
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        d = hypot(x1 - x0, y1 - y0)
+        k = max(int(d // hop) + (1 if d % hop > 1e-9 else 0), 1)
+        for i in range(1, k + 1):
+            out.append((x0 + (x1 - x0) * i / k, y0 + (y1 - y0) * i / k))
+    return out

@@ -1,7 +1,8 @@
 import yaml
 
-m = 500 # map size
-n = 400 #
+MAP_HEIGHT = 400 # initial map height ~ n
+MAP_WIDTH = 500 # initial map width ~ m
+SQUAREOBSTACLES = False # obstacles are ? squares : circles
 safety_perimiter = 0.1
 
 # get max and min world coordinates and output map size and top left corner coordinates
@@ -49,8 +50,8 @@ def world_to_cell(x, y, corner, map_size, rows, cols):
 
 def cell_to_world(cell, corner, map_size):
     """map (row, col) -> world (x, y) of the cell centre, in metres."""
-    return (corner[0] + (cell[1] + 0.5) * map_size[0] / m,
-            corner[1] + (cell[0] + 0.5) * map_size[1] / n)
+    return (corner[0] + (cell[1] + 0.5) * map_size[0] / MAP_WIDTH,
+            corner[1] + (cell[0] + 0.5) * map_size[1] / MAP_HEIGHT)
 
 def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
     """Mark every cell covered by an obstacle as '1' (boundary AND interior).
@@ -62,7 +63,7 @@ def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
     Only the cells in the circle's bounding box are tested, so it stays fast.
     """
     rows, cols = len(map), len(map[0])
-
+    coef = map_size[0] / cols
     for obs in obstacles:
         ox, oy = obs["x"], obs["y"]
         r = obs["radius"] + safety_perimiter
@@ -72,13 +73,14 @@ def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
         col_max = min(int((ox + r - corner[0]) / map_size[0] * cols) + 1, cols - 1)
         row_min = max(int((oy - r - corner[1]) / map_size[1] * rows), 0)
         row_max = min(int((oy + r - corner[1]) / map_size[1] * rows) + 1, rows - 1)
- 
         for row in range(row_min, row_max + 1):
             cy = corner[1] + (row + 0.5) * map_size[1] / rows 
             for col in range(col_min, col_max + 1):
                 cx = corner[0] + (col + 0.5) * map_size[0] / cols
-                if (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
+                if SQUAREOBSTACLES or (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
                     map[row][col] = '1'
+
+    
 
 ###################################################################################
 
@@ -92,18 +94,22 @@ def fix(coord, bound):
 
 # adjust world coordinates to map coordinates
 def adjust(point, map_size, corner):
-    global n, m
-    col = int ( (point[0] - corner[0]) / map_size[0] * m )
-    row = int ( (point[1] - corner[1]) / map_size[1] * n )
-    col = fix(col, m)
-    row = fix(row, n)
-    print(row, col)
+    global MAP_WIDTH, MAP_HEIGHT
+    col = int ( (point[0] - corner[0]) / map_size[0] * MAP_WIDTH )
+    row = int ( (point[1] - corner[1]) / map_size[1] * MAP_HEIGHT )
+    col = fix(col, MAP_WIDTH)
+    row = fix(row, MAP_HEIGHT)
     return (row, col)
 
 # create the map_big.txt file with all necessary data
-def buildMap(goal=None, start=None, yamlFileName = "../scenarios/my_world.yaml"):
+def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../scenarios/my_world.yaml"):
     print("Building the map...")
-    map = [['0'] * (m) for i in range(n)]
+    global MAP_HEIGHT, MAP_WIDTH
+    if width is not None:
+        MAP_WIDTH = width
+    if height is not None:
+        MAP_HEIGHT = height
+ 
 
     # obstacle import from .yaml
     with open(yamlFileName, "r") as yaml_file:
@@ -112,7 +118,11 @@ def buildMap(goal=None, start=None, yamlFileName = "../scenarios/my_world.yaml")
     # get world size and top left corner coordinates
     map_size, corner = getSize(config)
 
+    #MAP_HEIGHT = max(1, round(MAP_WIDTH * (map_size[1] / map_size[0])))
+
     print("points: ", start, "->", goal, ", size: ", map_size, ", corner: ", corner)
+
+    map = [['0'] * (MAP_WIDTH) for i in range(MAP_HEIGHT)]
 
     # put the obstacles into the map
     #todo
@@ -128,13 +138,15 @@ def buildMap(goal=None, start=None, yamlFileName = "../scenarios/my_world.yaml")
         pos = config["tether"]["goal"]
         goal = (pos["x"], pos["y"])
         goal  = adjust(goal,   map_size, corner)
-    print(start, goal)
+    print("start and goal:", start, goal, f'; map size: {len(map)} {len(map[0])}')
     map[start[0]][start[1]] = 'S'
     map[goal[0]][goal[1]] = 'G'
 
     # write the map to 'map_big.txt'
     with open('map_big.txt', "w") as map_file:
-        for i in range(n):
+        for i in range(MAP_HEIGHT):
             map_file.write("".join(map[i]) + '\n')
     print("Map built succesfully!")
 
+if __name__ == "__main__":
+    buildMap()
