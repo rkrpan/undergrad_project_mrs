@@ -27,9 +27,6 @@ from rclpy.duration import Duration
 from rclpy.node import Node
 from std_msgs.msg import Float64
 
-from astar_sim.astar import astar, heuristic, find_start_goal, resample, simplify
-from astar_sim.build_map import buildMap, cell_to_world
-
 # ---------------------------------------------------------------- settings
 #YAML_FILE = '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml'
 UAV = 'cf_1'
@@ -55,20 +52,6 @@ class AstarMission(Node):
 
         self.declare_parameter("world_yaml", '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml')
         self.declare_parameter("path_yaml", '/root/ros2_ws/src/undergrad_project_mrs/astar_sim/path.yaml')
-
-    # ------------------------------------------------------------ planning
-    # ne treba
-    def plan(self):
-        """Return the object's path as world (x, y) points, split into hops."""
-        world_yaml = self.get_parameter("world_yaml").get_parameter_value().string_value
-        grid, corner, res = buildMap(yamlFileName=world_yaml)
-        start, goal = find_start_goal(grid)
-        cells = astar(start, goal, grid, heuristic)
-        corners = simplify(cells)
-        world = [cell_to_world(c, corner, res) for c in corners]
-        self.get_logger().info(f'A*: {len(cells)} cells -> {len(world)} corners')
-        return resample(world, HOP)
-    # ------------------------------------------------------------ mission
 
     def load_path(self):
         path_yaml = self.get_parameter("path_yaml").get_parameter_value().string_value

@@ -2,8 +2,9 @@ __pycache__/
 *.pyc
 *.egg-info/
 .pytest_cache/
-map_big.txt
-
+*/map_big.txt
+*/old_map.txt
+*/path.yaml
 # colcon output if built in-tree
 /build/
 /install/

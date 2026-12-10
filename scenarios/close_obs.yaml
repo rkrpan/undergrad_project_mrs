@@ -1,0 +1,55 @@
+ground_robots:
+- name: herover_1
+  pose:
+    x: -1.5
+    y: -1.5
+    yaw: 0.0
+  drive: omni
+  model: herover
+crazyflies:
+- pose:
+    x: 0.0
+    y: 1.0
+    z: 0.03
+obstacles:
+- x: -0.5
+  y: 0.5
+  radius: 0.2
+- x: 0.5
+  y: 0.5
+  radius: 0.3
+- x: 0.75
+  y: 0.5
+  radius: 0.2
+- x: 0.83
+  y: 0.5
+  radius: 0.2
+- x: 1.5
+  y: 0.5
+  radius: 0.35
+- x: 2.0
+  y: -1.5
+  radius: 0.3
+  height: 0.5
+- x: 0.5
+  y: 0.5
+  radius: 0.2
+tether:
+  winch:
+    x: -3.0
+    y: 0.0
+    z: 0.3
+  ugv: herover_1
+  uav: cf_1
+  object:
+    x: 0.3761000000000001
+    y: -0.5575000000000001
+  goal:
+    x: -0.3235000000000001
+    y: 2.0
+    radius: 0.4
+  slack: 3.0
+  max_reel_speed: 0.5
+sim:
+  map: null
+  collision: true

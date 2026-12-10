@@ -42,6 +42,13 @@ def getSize(config):
 
 ###################################################################################
 
+def path_to_real(path, corner, map_size):
+    real_world_path = []
+
+    for point in path:
+        real_world_path.append(list(cell_to_world(point, corner, map_size)))
+    return real_world_path
+
 def world_to_cell(x, y, corner: tuple, map_size: tuple, rows: int, cols: int) -> tuple:
     """World (x, y) in metres -> map (row, col). row follows y, col follows x."""
     col = int((x - corner[0]) / map_size[0] * cols)
@@ -69,6 +76,7 @@ def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
     for obs in obstacles:
         ox, oy = obs["x"], obs["y"]
         r = obs["radius"] + safety_perimiter
+        unsafe_r = obs["radius"]
  
         # bounding box of the circle, in cells (clipped to the map)
         col_min = max(int((ox - r - corner[0]) / map_size[0] * cols), 0)
@@ -79,7 +87,9 @@ def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
             cy = corner[1] + (row + 0.5) * map_size[1] / rows 
             for col in range(col_min, col_max + 1):
                 cx = corner[0] + (col + 0.5) * map_size[0] / cols
-                if SQUAREOBSTACLES or (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
+                if map[row][col] == '2' or ((cx - ox) ** 2 + (cy - oy) ** 2) - (unsafe_r ** 2) <= 0.01:
+                    map[row][col] = '2'
+                elif SQUAREOBSTACLES or (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
                     map[row][col] = '1'
 
     
