@@ -19,9 +19,9 @@ How a mission is planned:
 from math import floor, hypot
 
 try:  # inside the ROS package
-    from undergrad_project_mrs.astar import astar, resample
+    from undergrad_project_mrs.astar import getPath
 except ImportError:  # standalone / tests
-    from .astar import astar, resample
+    from .astar import getPath
 
 
 class PlanError(Exception):

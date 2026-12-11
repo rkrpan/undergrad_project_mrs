@@ -12,18 +12,15 @@ next_field = [[1, 0],
 ]
 
 def heuristic(n, goal):
-    '''Returns air distance between cells n and goal (in cells).'''
-    return sqrt((n[0] - goal[0]) ** 2 + (n[1] - goal[1]) ** 2)
-
+    '''Returns air distance between fields n and goal'''
+    return sqrt( (n[0] - goal[0]) ** 2 + (n[1] - goal[1]) ** 2 )
 
 def reconstruct_path(came_from, current):
     path = [list(current)]
     while current in came_from:
         current = came_from[current]
-        path.append(list(current))
-    path.reverse()
+        path = [list(current)] + path
     return path
-
 
 def remove_multiple_in_a_row(path) -> list[list]:
     '''Removes nodes from a path if three or more in a row are collinear.'''
@@ -66,9 +63,9 @@ def optimize_path(path, dist) -> list[list]:
     path = remove_close_nodes(path, dist)
     return path
 
-def find_start_goal(map):
+def find_start_goal(grid):
     start = goal = None
-    for i, row in enumerate(map):
+    for i, row in enumerate(grid):
         for j, c in enumerate(row):
             if c == 'S':
                 start = [i, j]
@@ -129,46 +126,6 @@ def astar(start, goal, map, heur):
 
     raise Exception("Goal not found!")
 
-
-def find_start_goal(map):
-    start = goal = None
-    for i, row in enumerate(map):
-        for j, c in enumerate(row):
-            if c == 'S':
-                start = [i, j]
-            elif c == 'G':
-                goal = [i, j]
-    if start is None:
-        raise Exception('Start not found!')
-    if goal is None:
-        raise Exception('Goal not found!')
-    return start, goal
-
-
-# ---------------------------------------------------------- path post-processing
-def simplify(path):
-    '''Keep only the cells where the direction changes.'''
-    if len(path) < 3:
-        return [tuple(p) for p in path]
-    out = [tuple(path[0])]
-    for a, b, c in zip(path, path[1:], path[2:]):
-        if (b[0] - a[0], b[1] - a[1]) != (c[0] - b[0], c[1] - b[1]):
-            out.append(tuple(b))
-    out.append(tuple(path[-1]))
-    return out
-
-
-def resample(points, hop):
-    '''points: world (x, y) polyline. Insert extra points so that no two
-    neighbours are further apart than `hop` metres. Corners are kept.'''
-    out = [points[0]]
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        d = hypot(x1 - x0, y1 - y0)
-        k = max(int(d // hop) + (1 if d % hop > 1e-9 else 0), 1)
-        for i in range(1, k + 1):
-            out.append((x0 + (x1 - x0) * i / k, y0 + (y1 - y0) * i / k))
-    return out
-
 def getPath(inputFile):
     '''Returns the a* path. inputFile should be "map_big.txt"'''
     try:
@@ -196,4 +153,4 @@ def getPath(inputFile):
     return optimized_path
 
 if __name__ == "__main__":
-    print(getPath(input()))
+    getPath(input())
