@@ -22,16 +22,11 @@ from rclpy.duration import Duration
 from rclpy.node import Node
 from std_msgs.msg import Float64
 
-try:  # inside the ROS package
-    from undergrad_project_mrs.build_map import buildMap
-    from undergrad_project_mrs.tether_planner import (PlanError, World, plan_mission,
-                                                      rope_length, rope_violations)
-except ImportError:  # standalone / tests
-    from .build_map import buildMap
-    from .tether_planner import PlanError, World, plan_mission, rope_length, rope_violations
+from astar_sim.build_map import buildMap
+from undergrad_project_mrs.tether_planner import PlanError, World, plan_mission, rope_length, rope_violations
 
 # ---------------------------------------------------------------- settings
-YAML_FILE = '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml'
+#YAML_FILE = '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml'
 UGV = 'herover_1'
 UAV = 'cf_1'
 FLY_HEIGHT = 1.0      # m
@@ -57,10 +52,17 @@ class TetherMission(Node):
         self.rope_len = 0.0       # our estimate of the rope length that has been paid out
         self.create_subscription(PoseStamped, '/tether/object_pose', self.on_object_pose, 10)
 
+        ## novo
+        self.declare_parameter("world_yaml", '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml')
+        self.declare_parameter("path_yaml", '/root/ros2_ws/src/undergrad_project_mrs/astar_sim/path.yaml')
+
+
     # ------------------------------------------------------------ scene
     def load_scene(self):
-        grid, corner, res = buildMap(yamlFileName=YAML_FILE)
-        with open(YAML_FILE) as f:
+        world_yaml = self.get_parameter("world_yaml").get_parameter_value().string_value
+
+        grid, corner, res = buildMap(yamlFileName=world_yaml)
+        with open(world_yaml) as f:
             cfg = yaml.safe_load(f)
         t = cfg['tether']
         W = (float(t['winch']['x']), float(t['winch']['y']))
@@ -72,8 +74,11 @@ class TetherMission(Node):
         O = self.object_xy                       # live object position
         return World(grid, corner, res), W, G, U, O, goal
 
+
     # ------------------------------------------------------------ mission
     def run(self):
+        path_yaml = self.get_parameter("path_yaml").get_parameter_value().string_value
+
         while self.object_xy is None and rclpy.ok():
             self.get_logger().info('waiting for /tether/object_pose ...', throttle_duration_sec=2.0)
             self.wait(0.2)
@@ -84,7 +89,7 @@ class TetherMission(Node):
             self.get_logger().warn(f'the rope already touches an obstacle at the start: {bad}')
 
         try:
-            path, steps = plan_mission(world, W, G, U, O, goal, HOP)
+            path, steps = plan_mission(world, W, G, U, O, path_yaml)
         except PlanError as e:
             self.get_logger().error(f'PLANNING FAILED: {e}')
             return

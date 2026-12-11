@@ -18,19 +18,21 @@ def getSize(config):
         xs.extend([x + r, x - r])
         ys.extend([y + r, y - r])
 
-    for robot in config.get("crazyflies", []):
-        xs.append(robot["pose"]["x"])
-        ys.append(robot["pose"]["y"])
+    # crazyflies
+    for crazyfly in config["crazyflies"]:
+        xs.append(crazyfly["pose"]["x"])
+        ys.append(crazyfly["pose"]["y"])
 
-    for robot in config.get("ground_robots", []):
-        xs.append(robot["pose"]["x"])
-        ys.append(robot["pose"]["y"])
+    # ground_robots
+    for ground_robot in config["ground_robots"]:
+        xs.append(ground_robot["pose"]["x"])
+        ys.append(ground_robot["pose"]["y"])
 
+    # tether
     tether = config.get("tether", {})
     for point in ("winch", "object", "goal"):
-        if point in tether:
-            xs.append(tether[point]["x"])
-            ys.append(tether[point]["y"])
+        xs.append(tether[point]["x"])
+        ys.append(tether[point]["y"])
 
     # find global bounds and return map size
     xplus, xminus = max(xs), min(xs)
@@ -146,8 +148,9 @@ def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../
 
     # put start an goal on the map
     if start is None:
-        p = config["tether"]["object"]
-        start = world_to_cell(p["x"], p["y"], corner, res, rows, cols)
+        pos = config["tether"]["object"]
+        start = (pos["x"], pos["y"])
+        start = adjust(start,  map_size, corner)
     if goal is None:
         pos = config["tether"]["goal"]
         goal = (pos["x"], pos["y"])
@@ -166,4 +169,3 @@ def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../
 
 if __name__ == "__main__":
     buildMap()
-
