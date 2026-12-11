@@ -27,8 +27,8 @@ try:  # inside the ROS package
     from undergrad_project_mrs.tether_planner import (PlanError, World, plan_mission,
                                                       rope_length, rope_violations)
 except ImportError:  # standalone / tests
-    from build_map import buildMap
-    from tether_planner import PlanError, World, plan_mission, rope_length, rope_violations
+    from .build_map import buildMap
+    from .tether_planner import PlanError, World, plan_mission, rope_length, rope_violations
 
 # ---------------------------------------------------------------- settings
 YAML_FILE = '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml'
@@ -59,7 +59,7 @@ class TetherMission(Node):
 
     # ------------------------------------------------------------ scene
     def load_scene(self):
-        grid, corner, res = buildMap(yamlFileName=YAML_FILE, write_file=False)
+        grid, corner, res = buildMap(yamlFileName=YAML_FILE)
         with open(YAML_FILE) as f:
             cfg = yaml.safe_load(f)
         t = cfg['tether']

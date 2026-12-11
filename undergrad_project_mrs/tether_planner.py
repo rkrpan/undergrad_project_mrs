@@ -21,7 +21,7 @@ from math import floor, hypot
 try:  # inside the ROS package
     from undergrad_project_mrs.astar import astar, resample
 except ImportError:  # standalone / tests
-    from astar import astar, resample
+    from .astar import astar, resample
 
 
 class PlanError(Exception):
