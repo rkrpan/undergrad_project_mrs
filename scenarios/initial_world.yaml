@@ -26,3 +26,6 @@ sim:
   map: null                            # an empty floor with only your pillars
   collision: true                      # robots stop at pillars. false: they pass through
 
+# corners:
+#   upper_right: {x: 2.0, y: 2.0}
+#   lower_left: {x: -2.0, y: -2.0}

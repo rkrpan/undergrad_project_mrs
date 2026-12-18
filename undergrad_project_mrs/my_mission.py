@@ -26,6 +26,8 @@ from rclpy.duration import Duration
 from rclpy.node import Node
 from std_msgs.msg import Float64
 
+from geometry_msgs.msg import Twist
+
 # Robot names, as in the scenario config
 UGV = 'herover_1'
 UAV = 'cf_1'
@@ -47,6 +49,9 @@ class Mission(Node):
         self.object_position = None  # updated by on_object_pose
         self.create_subscription(PoseStamped, '/tether/object_pose', self.on_object_pose, 10)
 
+        # novo
+        self.ugv_pub = self.create_publisher(Twist, f'/{UGV}/cmd_vel', 10)
+
     def run(self):
 
         self.get_logger().info('1. UGV: a bit to its right, then back')
@@ -55,8 +60,8 @@ class Mission(Node):
         self.report_object()
 
         self.get_logger().info('2. UAV: take off, fly a bit forward, land')
-        self.uav_takeoff(height=1.0, duration=2.0)
-        self.uav_go_to(0.5, 0.0, 0.0, yaw=0.0, duration=2.0)
+        self.uav_takeoff(height=0.5, duration=10.0)
+        self.uav_go_to(0.5, 0.0, 0.0, yaw=0.0, duration=7.0)
         self.uav_land(duration=2.0)
         self.report_object()
 
@@ -71,7 +76,7 @@ class Mission(Node):
 
         self.get_logger().info('Starting the run')
         
-        self.uav_go_to(0.25, 0.25, 0.0, yaw=0.0, duration=1.0)
+        #self.uav_go_to(0.25, 0.25, 0.0, yaw=0.0, duration=1.0)
         self.winch(-0.25, seconds=2.0)
         #self.ugv_go_to(0, 2.5, yaw=0.0, duration=2)
 
@@ -91,7 +96,13 @@ class Mission(Node):
         request.goal = Point(x=float(x), y=float(y))  # goal.z is ignored for the UGV
         request.yaw = float(yaw)
         request.duration = Duration(seconds=duration).to_msg()
-        self.call(self.ugv_go_to_client, request)
+        #
+        msg = Twist()
+        msg.linear.x = float(x)
+        msg.linear.y = float(y)
+        msg.angular.z = float(yaw)
+        self.ugv_pub.publish(msg)
+        #self.call(self.ugv_go_to_client, request)
         self.wait(duration)
 
     # ------------------------------------------------------------ UAV
@@ -129,6 +140,7 @@ class Mission(Node):
     # ------------------------------------------------------------ winch
 
     def winch(self, rate, seconds):
+        return
         """Run the winch at `rate` m/s for `seconds` s, then stop it.
 
         rate < 0 pulls the tether in, rate > 0 lets it out. The sim caps it

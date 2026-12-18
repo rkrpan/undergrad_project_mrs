@@ -25,11 +25,13 @@ from std_msgs.msg import Float64
 from astar_sim.build_map import buildMap
 from undergrad_project_mrs.tether_planner import PlanError, World, plan_mission, rope_length, rope_violations
 
+from geometry_msgs.msg import Twist
+
 # ---------------------------------------------------------------- settings
 #YAML_FILE = '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml'
 UGV = 'herover_1'
 UAV = 'cf_1'
-FLY_HEIGHT = 1.0      # m
+FLY_HEIGHT = 0.5      # m
 HOP = 1.0             # m, longest object move per hop
 UAV_SPEED = 0.4       # m/s
 UGV_SPEED = 0.25      # m/s
@@ -43,7 +45,7 @@ class TetherMission(Node):
 
     def __init__(self):
         super().__init__('astar_tether_mission')
-        self.ugv_go_to_client = self.create_client(GoTo, f'/{UGV}/go_to')
+        #self.ugv_go_to_client = self.create_client(GoTo, f'/{UGV}/go_to')
         self.uav_takeoff_client = self.create_client(Takeoff, f'/{UAV}/takeoff')
         self.uav_go_to_client = self.create_client(GoTo, f'/{UAV}/go_to')
         self.uav_land_client = self.create_client(Land, f'/{UAV}/land')
@@ -55,6 +57,7 @@ class TetherMission(Node):
         ## novo
         self.declare_parameter("world_yaml", '/root/ros2_ws/src/undergrad_project_mrs/scenarios/my_world.yaml')
         self.declare_parameter("path_yaml", '/root/ros2_ws/src/undergrad_project_mrs/astar_sim/path.yaml')
+        self.ugv_pub = self.create_publisher(Twist, f'/{UGV}/cmd_vel', 10)
 
 
     # ------------------------------------------------------------ scene
@@ -62,6 +65,7 @@ class TetherMission(Node):
         world_yaml = self.get_parameter("world_yaml").get_parameter_value().string_value
 
         grid, corner, res = buildMap(yamlFileName=world_yaml)
+        res = res[0] ## novo
         with open(world_yaml) as f:
             cfg = yaml.safe_load(f)
         t = cfg['tether']
@@ -138,6 +142,7 @@ class TetherMission(Node):
             self.rope_len = needed
 
     def winch(self, rate, seconds):
+        return
         while self.winch_pub.get_subscription_count() == 0:
             self.get_logger().info('waiting for /winch/cmd_rate ...', throttle_duration_sec=2.0)
             self.wait(0.1)
@@ -174,12 +179,17 @@ class TetherMission(Node):
         self.uav_go_to(b[0], b[1], FLY_HEIGHT, 0.0, duration=max(d / UAV_SPEED, 1.0), relative=False)
 
     def ugv_go_to(self, x, y, yaw, duration, relative=True):
-        request = GoTo.Request()
-        request.relative = relative
-        request.goal = Point(x=float(x), y=float(y))
-        request.yaw = float(yaw)
-        request.duration = Duration(seconds=duration).to_msg()
-        self.call(self.ugv_go_to_client, request)
+        # request = GoTo.Request()
+        # request.relative = relative
+        # request.goal = Point(x=float(x), y=float(y))
+        # request.yaw = float(yaw)
+        # request.duration = Duration(seconds=duration).to_msg()        
+        msg = Twist()
+        msg.linear.x = float(x)
+        msg.linear.y = float(y)
+        msg.angular.z = float(yaw)
+        self.ugv_pub.publish(msg)
+        #self.call(self.ugv_go_to_client, request)        
         self.wait(duration)
 
     def uav_takeoff(self, height, duration):

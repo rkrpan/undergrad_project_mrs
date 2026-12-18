@@ -1,3 +1,4 @@
+""""The resolution is 1 square == 4m / 500 squares == 8mm"""
 import tkinter as tk
 from turtle import RawTurtle
 from tkinter import filedialog
@@ -14,13 +15,13 @@ class Gui():
     def __init__(self):
         # CONFIG ------------------------------------------------
         self.map = None
-        self.MAP_HEIGHT = 400
+        self.MAP_HEIGHT = 500
         self.MAP_WIDTH = 500
         self.goal = (-1, -1)
         self.start = (0, 0)
         self.waiting_for_click = False
         self.canvas_width = 1000
-        self.canvas_height = 500
+        self.canvas_height = 550
         # --------------------------------------------------------
 
         self.root = tk.Tk()
@@ -183,7 +184,9 @@ class Gui():
         config["tether"]["goal"]["x"] = real_goal[0]
         config["tether"]["goal"]["y"] = real_goal[1]
         with open(self.mapFileName, "w") as yaml_world:
-            yaml.safe_dump(config, yaml_world, sort_keys=False)
+            config_without_corners = config
+            config_without_corners["corners"] = None
+            yaml.safe_dump(config_without_corners, yaml_world, sort_keys=False)
         print("Start and goal positions updated successfully.")
 
     def on_canvas_click(self, event):
