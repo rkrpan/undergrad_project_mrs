@@ -17,12 +17,7 @@ How a mission is planned:
   3. If no valid G exists the planner raises PlanError instead of letting the rope cut through a wall.
 """
 from math import floor, hypot
-
-try:  # inside the ROS package
-    from undergrad_project_mrs.astar import astar, resample
-except ImportError:  # standalone / tests
-    from astar import astar, resample
-
+import yaml
 
 class PlanError(Exception):
     pass
@@ -101,21 +96,6 @@ def string_pull(world, pts):
         i = j
     return out
 
-
-def plan_object_path(world, start, goal, hop):
-    s, g = world.cell(start), world.cell(goal)
-    for name, c in (('object start', s), ('goal', g)):
-        if not (0 <= c[0] < world.rows and 0 <= c[1] < world.cols) or world.g[c[0]][c[1]] == '1':
-            raise PlanError(f'{name} is inside an obstacle or outside the map')
-    try:
-        cells = astar(s, g, world.g)
-    except Exception as e:
-        raise PlanError(f'A* found no path for the object: {e}')
-    pts = [start] + [world.center(c) for c in cells[1:-1]] + [goal]
-    pts = string_pull(world, pts)
-    return resample(pts, hop)
-
-
 # ------------------------------------------------------------------ UGV placement
 def choose_guide(world, W, G, U, O, T, extras=(1.5, 3.0, 6.0, 12.0)):
     """Best UGV position for the hop where the UAV goes U -> T and the object O is pulled to T.
@@ -163,9 +143,16 @@ def _choose_guide(world, W, G, U, O, T, extra, w_move=0.3, max_tests=6000):
     return None
 
 
-def plan_mission(world, W, G, U, O, goal, hop):
+## novo
+def load_path(path_yaml):
+    with open(path_yaml, "r") as yaml_file:
+        path = yaml.safe_load(yaml_file)
+    return path
+
+
+def plan_mission(world, W, G, U, O, path_yaml):
     """Return (object_path, steps); each step = {'T': hover/pull target, 'G': UGV position}."""
-    path = plan_object_path(world, O, goal, hop)
+    path = load_path(path_yaml)
     steps = []
     g, u, o = G, U, O
     for k, T in enumerate(path[1:], start=1):

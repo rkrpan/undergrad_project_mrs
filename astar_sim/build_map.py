@@ -1,12 +1,12 @@
 import yaml
 
-MAP_HEIGHT = 400 # initial map height ~ n
+MAP_HEIGHT = 500 # initial map height ~ n
 MAP_WIDTH = 500 # initial map width ~ m
-SQUAREOBSTACLES = False # obstacles are ? squares : circles
+SQUAREOBSTACLES = True # obstacles are ? squares : circles
 safety_perimiter = 0.2
 
 # get max and min world coordinates and output map size and top left corner coordinates
-def getSize(config):
+def getSize(config) -> tuple[tuple[float, float], tuple[float, float]]:
     '''Calculates: min and max world coordinates. \n
     Returns: map size, top left corner coordinates.'''
     xs = []
@@ -34,6 +34,11 @@ def getSize(config):
         xs.append(tether[point]["x"])
         ys.append(tether[point]["y"])
 
+    for corner in config["corners"]:
+        xs.append(tether[point]["x"])
+        ys.append(tether[point]["y"])
+        
+
     # find global bounds and return map size
     xplus, xminus = max(xs), min(xs)
     yplus, yminus = max(ys), min(ys)    
@@ -42,7 +47,14 @@ def getSize(config):
 
 ###################################################################################
 
-def world_to_cell(x, y, corner, map_size, rows, cols):
+def path_to_real(path, corner, map_size) -> list[tuple[int, int]]:
+    real_world_path = []
+
+    for point in path:
+        real_world_path.append(list(cell_to_world(point, corner, map_size)))
+    return real_world_path
+
+def world_to_cell(x, y, corner: tuple, map_size: tuple, rows: int, cols: int) -> tuple[int, int]:
     """World (x, y) in metres -> map (row, col). row follows y, col follows x."""
     col = int((x - corner[0]) / map_size[0] * cols)
     row = int((y - corner[1]) / map_size[1] * rows)
@@ -50,7 +62,7 @@ def world_to_cell(x, y, corner, map_size, rows, cols):
     col = min(max(col, 0), cols - 1)
     return row, col
 
-def cell_to_world(cell, corner, map_size):
+def cell_to_world(cell: tuple, corner: tuple, map_size: tuple) -> tuple[float, float]:
     """map (row, col) -> world (x, y) of the cell centre, in metres."""
     return (corner[0] + (cell[1] + 0.5) * map_size[0] / MAP_WIDTH,
             corner[1] + (cell[0] + 0.5) * map_size[1] / MAP_HEIGHT)
@@ -69,6 +81,7 @@ def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
     for obs in obstacles:
         ox, oy = obs["x"], obs["y"]
         r = obs["radius"] + safety_perimiter
+        unsafe_r = obs["radius"]
  
         # bounding box of the circle, in cells (clipped to the map)
         col_min = max(int((ox - r - corner[0]) / map_size[0] * cols), 0)
@@ -79,7 +92,9 @@ def fill_obstacles(map, obstacles, corner, map_size, safety_perimiter):
             cy = corner[1] + (row + 0.5) * map_size[1] / rows 
             for col in range(col_min, col_max + 1):
                 cx = corner[0] + (col + 0.5) * map_size[0] / cols
-                if SQUAREOBSTACLES or (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
+                if map[row][col] == '2' or ((cx - ox) ** 2 + (cy - oy) ** 2) - (unsafe_r ** 2) <= 0.01:
+                    map[row][col] = '2'
+                elif SQUAREOBSTACLES or (cx - ox) ** 2 + (cy - oy) ** 2 <= r * r:
                     map[row][col] = '1'
 
     
@@ -95,7 +110,7 @@ def fix(coord, bound):
     return coord
 
 # adjust world coordinates to map coordinates
-def adjust(point, map_size, corner):
+def adjust(point: tuple[float, float], map_size: tuple[float, float], corner: tuple[float, float]) -> tuple[int, int]:
     global MAP_WIDTH, MAP_HEIGHT
     col = int ( (point[0] - corner[0]) / map_size[0] * MAP_WIDTH )
     row = int ( (point[1] - corner[1]) / map_size[1] * MAP_HEIGHT )
@@ -103,8 +118,23 @@ def adjust(point, map_size, corner):
     row = fix(row, MAP_HEIGHT)
     return (row, col)
 
+def getMapConfig(yamlFileName: str):
+    with open(yamlFileName, "r") as yaml_file:
+        config = yaml.safe_load(yaml_file)
+    config["corners"] = {
+        "upper_right": {"x": 2.0, "y": 2.0},
+        "lower_left": {"x": -2.0, "y": -2.0}
+    }
+    return config
+
+
 # create the map_big.txt file with all necessary data
-def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../scenarios/my_world.yaml"):
+def buildMap(
+        width: int=None, 
+        height: int=None,
+        goal: tuple[int, int]=None, 
+        start: tuple[int, int]=None, 
+        yamlFileName: str = "../scenarios/my_world.yaml") -> tuple[tuple[list[list[str]]], tuple[float, float], tuple[float, float]]:
     print("Building the map...")
     global MAP_HEIGHT, MAP_WIDTH
     if width is not None:
@@ -114,8 +144,7 @@ def buildMap(width=None, height=None, goal=None, start=None, yamlFileName = "../
  
 
     # obstacle import from .yaml
-    with open(yamlFileName, "r") as yaml_file:
-        config = yaml.safe_load(yaml_file)
+    config = getMapConfig(yamlFileName)
 
     # get world size and top left corner coordinates
     map_size, corner = getSize(config)

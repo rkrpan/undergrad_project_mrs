@@ -17,12 +17,9 @@ setup(
     entry_points={
         'console_scripts': [
             # <name you type after ros2 run> = <package>.<file>:<function>
-            'mission_template = undergrad_project_mrs.mission_template:main',
             'my_mission = undergrad_project_mrs.my_mission:main',
-            'my_world_mission = undergrad_project_mrs.my_world_mission:main',
-            'astar_mission = undergrad_project_mrs.astar_mission:main',
-
-            'astar_tether_mission = undergrad_project_mrs.astar_tether_mission:main'
+            'astar_tether_mision = undergrad_project_mrs.astar_tether_mission:main',
+            'astar_mission = undergrad_project_mrs.astar_mission.py'
         ],
     },
 )
