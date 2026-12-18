@@ -9,6 +9,8 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/astar_sim', ['astar_sim/map_big.txt']),
+        ('share/' + package_name + '/scenarios', ['scenarios/my_world.yaml'])
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -16,6 +18,11 @@ setup(
         'console_scripts': [
             # <name you type after ros2 run> = <package>.<file>:<function>
             'mission_template = undergrad_project_mrs.mission_template:main',
+            'my_mission = undergrad_project_mrs.my_mission:main',
+            'my_world_mission = undergrad_project_mrs.my_world_mission:main',
+            'astar_mission = undergrad_project_mrs.astar_mission:main',
+
+            'astar_tether_mission = undergrad_project_mrs.astar_tether_mission:main'
         ],
     },
 )

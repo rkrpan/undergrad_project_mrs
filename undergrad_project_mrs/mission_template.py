@@ -50,12 +50,12 @@ class Mission(Node):
     def run(self):
         self.get_logger().info('1. UGV: a bit to its right, then back')
         self.ugv_go_to(0.0, -0.5, yaw=0.0, duration=2.0)  # it faces +x, so its right is -y
-        self.ugv_go_to(0.0, 0.5, yaw=0.0, duration=2.0)
+        self.ugv_go_to(0.0, 0.0, yaw=0.0, duration=2.0)
         self.report_object()
 
         self.get_logger().info('2. UAV: take off, fly a bit forward, land')
         self.uav_takeoff(height=1.0, duration=2.0)
-        self.uav_go_to(0.5, 0.0, 0.0, yaw=0.0, duration=2.0)
+        self.uav_go_to(0.5, 0, 0.0, yaw=0.0, duration=2.0)
         self.uav_land(duration=2.0)
         self.report_object()
 
